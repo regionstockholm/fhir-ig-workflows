@@ -1,0 +1,163 @@
+name: Prepare IG release
+
+# Builds and packages an IG without reading or changing regionstockholm/pub.
+# The publication ZIP is rooted at docs/fhir/implementationguide and can be
+# reviewed and transferred to pub separately.
+#
+# Version tags create a GitHub Release in the IG repo. A manual run on a
+# branch creates workflow artifacts only.
+#
+# publication-request.json holds the per-release description and mode.
+# package-id, version and path are filled in from sushi-config.yaml.
+#
+# Caller needs: permissions contents: write.
+
+on:
+  workflow_call:
+    inputs:
+      tx-server:
+        description: Terminology server used to build the IG.
+        type: string
+        default: https://tx.fhir.org/r4
+      publisher-version:
+        description: >-
+          IG Publisher release, or latest. Leave empty for the version
+          fhir-ig-workflows pins (see actions/setup-ig-tools).
+        type: string
+        default: ''
+
+jobs:
+  release:
+    name: Build and package IG release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Check version and publication request
+        id: meta
+        working-directory: source
+        run: |
+          VERSION=$(grep '^version:' sushi-config.yaml | awk '{print $2}' | tr -d "\"'")
+          PACKAGE_ID=$(grep '^id:' sushi-config.yaml | awk '{print $2}' | tr -d "\"'")
+          CANONICAL=$(grep '^canonical:' sushi-config.yaml | awk '{print $2}' | tr -d "\"'")
+          MODE=$(jq -r '.mode // "milestone"' publication-request.json)
+          DESC=$(jq -r '.desc // empty' publication-request.json)
+
+          if [ -z "$VERSION" ] || [ -z "$PACKAGE_ID" ] || [ -z "$CANONICAL" ]; then
+            echo "::error::sushi-config.yaml must define id, canonical, and version."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$VERSION" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${VERSION} in sushi-config.yaml."
+            exit 1
+          fi
+          if [ -z "$DESC" ]; then
+            echo "::error::publication-request.json has no desc for this release."
+            exit 1
+          fi
+          if [[ "$DESC" == *$'\n'* ]]; then
+            echo "::error::publication-request.json desc must be a single line."
+            exit 1
+          fi
+          if [ "$MODE" != "milestone" ] && [ "$MODE" != "working" ]; then
+            echo "::error::mode must be milestone or working; got '${MODE}'."
+            exit 1
+          fi
+          if [ -f package-list.json ]; then
+            echo "::error::package-list.json must not be in the IG repository."
+            exit 1
+          fi
+
+          CODE="${CANONICAL%/}"
+          CODE="${CODE##*/}"
+          if [ -z "$CODE" ]; then
+            echo "::error::canonical must end in the IG folder name."
+            exit 1
+          fi
+          jq --arg id "$PACKAGE_ID" --arg v "$VERSION" --arg path "${CANONICAL%/}/${VERSION}" \
+            '."package-id" = $id | .version = $v | .path = $path' \
+            publication-request.json > "$RUNNER_TEMP/publication-request.json"
+          {
+            echo "version=${VERSION}"
+            echo "package_id=${PACKAGE_ID}"
+            echo "code=${CODE}"
+            echo "mode=${MODE}"
+            echo "desc=${DESC}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@v1
+        with:
+          working-directory: source
+          publisher-version: ${{ inputs.publisher-version }}
+
+      - name: Build IG
+        working-directory: source
+        env:
+          TX: ${{ inputs.tx-server }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          if [ "$IS_TAG" = "true" ]; then
+            sed -i 's/^releaseLabel:.*/releaseLabel: release/' sushi-config.yaml
+          fi
+          sushi .
+          java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX"
+          test -f output/package.tgz
+
+      - name: Package publication files
+        id: pack
+        env:
+          PACKAGE_ID: ${{ steps.meta.outputs.package_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          CODE: ${{ steps.meta.outputs.code }}
+          MODE: ${{ steps.meta.outputs.mode }}
+        run: |
+          RELEASE_DIR="$RUNNER_TEMP/release"
+          WEB_DIR="docs/fhir/implementationguide"
+          VERSION_DIR="${WEB_DIR}/${CODE}/${VERSION}"
+          mkdir -p "$RELEASE_DIR/${VERSION_DIR}"
+          cp -a source/output/. "$RELEASE_DIR/${VERSION_DIR}/"
+
+          if [ "$MODE" = "milestone" ]; then
+            mkdir -p "$RELEASE_DIR/${WEB_DIR}/${CODE}"
+            cp -a source/output/. "$RELEASE_DIR/${WEB_DIR}/${CODE}/"
+          fi
+
+          (cd "$RELEASE_DIR" && zip -qr "$RUNNER_TEMP/${PACKAGE_ID}-${VERSION}-publication.zip" docs)
+          cp "source/output/package.tgz" "$RELEASE_DIR/${PACKAGE_ID}-${VERSION}.tgz"
+          cp "$RUNNER_TEMP/publication-request.json" "$RELEASE_DIR/publication-request.json"
+          echo "dir=${RELEASE_DIR}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: publication-${{ steps.meta.outputs.package_id }}-${{ steps.meta.outputs.version }}
+          path: |
+            ${{ runner.temp }}/${{ steps.meta.outputs.package_id }}-${{ steps.meta.outputs.version }}-publication.zip
+            ${{ steps.pack.outputs.dir }}/*
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_ID: ${{ steps.meta.outputs.package_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          MODE: ${{ steps.meta.outputs.mode }}
+          DESC: ${{ steps.meta.outputs.desc }}
+          RELEASE_DIR: ${{ steps.pack.outputs.dir }}
+        run: |
+          printf '%s\n\n%s\n' "$DESC" \
+            "The publication ZIP contains files under docs/fhir/implementationguide. It does not publish to regionstockholm/pub; review and transfer the files there separately." \
+            > "$RUNNER_TEMP/notes.md"
+          if [ "$MODE" = "milestone" ]; then
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/${PACKAGE_ID}-${VERSION}-publication.zip" "$RELEASE_DIR"/* \
+              --repo "$GITHUB_REPOSITORY" --title "${PACKAGE_ID} ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/${PACKAGE_ID}-${VERSION}-publication.zip" "$RELEASE_DIR"/* \
+              --repo "$GITHUB_REPOSITORY" --title "${PACKAGE_ID} ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --prerelease
+          fi

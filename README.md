@@ -15,6 +15,7 @@ Based on [Inera-AB/fhir-ig-workflows](https://github.com/Inera-AB/fhir-ig-workfl
 |---|---|---|
 | `build.yml` | Deploys `main` to the root and other branches to `branches/<branch>/` of the IG repo's GitHub Pages | `contents: write` |
 | `release.yml` | Builds the IG and runs IG Publisher's publication mode (`-go-publish`) against a read-only copy of the web root in `regionstockholm/pub`. On a tag it creates a GitHub Release with `<package-id>-<version>-publication.zip` (new/changed files, paths from the root of the pub repo) and the package `.tgz`. On a branch it only saves the same files as a workflow artifact | `contents: write` |
+| `prepare-release.yml` | Builds and packages the IG output without reading or modifying `regionstockholm/pub`. A tag creates a GitHub Release; a manual run on a branch saves workflow artifacts only | `contents: write` |
 | `validate.yml` | Runs SUSHI and keeps the output as an artifact | — |
 | `pr-qa.yml` | Builds the IG of a pull request and posts the QA summary as a comment | `contents: read`, `pull-requests: write` |
 | `cleanup.yml` | Removes a deleted branch's build directory from `gh-pages` | `contents: write` |
@@ -65,6 +66,8 @@ jobs:
 `validate.yml`, `pr-qa.yml` and `cleanup.yml` are called the same way (see the permissions above; `cleanup` on `delete`, `pr-qa` on `pull_request`, `validate` on `push`/`pull_request`).
 
 Other inputs: `tx-server` (`build`, `release`, `pr-qa`; use `https://tx.fhir.org/r5` for R5), `publisher-version` (empty = pinned version in `actions/setup-ig-tools`), `java-memory` (`release`).
+
+`prepare-release.yml` accepts `tx-server` (default `https://tx.fhir.org/r4`) and `publisher-version` (empty = pinned version).
 
 ## Versions
 
