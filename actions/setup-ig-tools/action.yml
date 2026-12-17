@@ -9,13 +9,13 @@ inputs:
     default: .
   publisher-version:
     description: >-
-      IG Publisher release to download, e.g. 3.0.4, or latest. Empty (the
+      IG Publisher release to download, e.g. 3.0.11, or latest. Empty (the
       default) means the version this release of fhir-ig-workflows pins,
       PINNED_PUBLISHER_VERSION below.
     default: ''
   sushi-version:
-    description: fsh-sushi version to install, or latest.
-    default: latest
+    description: fsh-sushi version to install.
+    default: '3.21.1'
 
 runs:
   using: composite
@@ -61,7 +61,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         PUBLISHER_VERSION: ${{ inputs.publisher-version }}
-        PINNED_PUBLISHER_VERSION: 3.0.4
+        PINNED_PUBLISHER_VERSION: 3.0.11
       run: |
         mkdir -p input-cache
         PUBLISHER_VERSION="${PUBLISHER_VERSION:-$PINNED_PUBLISHER_VERSION}"

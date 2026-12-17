@@ -8,17 +8,43 @@ const BUILD_LOG = 'build.log';
 const MAX_ROWS = 15;
 
 /**
- * Read the publisher's own summary line from build.log.
+ * Read the publisher's summary counts from qa.json, falling back to build.log.
  *
- * This is the source of truth for the headline counts. Deriving them from
- * qa.json instead is what made this comment report a clean build while the
- * log showed six warnings: the file parsed fine but its `messages` array was
- * empty, so "nothing found" was indistinguishable from "nothing wrong".
+ * Recent publishers put the counts in qa.json even when its `messages` array
+ * is empty. Older publishers only expose a summary line in build.log.
  *
  * @returns {{errors:number, warnings:number, hints:number, broken:number|null}|null}
  *          null when the line cannot be read at all.
  */
-function readCounts(logFile = BUILD_LOG) {
+function readCounts(logFile = BUILD_LOG, outputDir = OUTPUT_DIR) {
+  const candidates = [path.join(outputDir, 'qa.json')];
+  try {
+    for (const d of fs.readdirSync(outputDir, { withFileTypes: true })) {
+      if (d.isDirectory()) candidates.push(path.join(outputDir, d.name, 'qa.json'));
+    }
+  } catch (e) {
+    /* no output directory — fall back to the build log */
+  }
+  for (const file of candidates) {
+    try {
+      const qa = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const errors = qa.errs ?? qa.errors;
+      const warnings = qa.warnings;
+      const hints = qa.hints ?? qa.info;
+      const broken = qa['broken-links'] ?? qa.brokenLinks ?? null;
+      if (
+        Number.isInteger(errors) &&
+        Number.isInteger(warnings) &&
+        Number.isInteger(hints) &&
+        (broken === null || Number.isInteger(broken))
+      ) {
+        return { errors, warnings, hints, broken };
+      }
+    } catch (e) {
+      /* unreadable or unparseable — try the next candidate */
+    }
+  }
+
   let log;
   try {
     log = fs.readFileSync(logFile, 'utf8');
@@ -27,15 +53,20 @@ function readCounts(logFile = BUILD_LOG) {
   }
   const m = [
     ...log.matchAll(
-      /Errors:\s*(\d+),\s*Warnings:\s*(\d+),\s*Info:\s*(\d+)(?:,\s*Broken Links:\s*(\d+))?/g
+      /Errors:\s*(\d+),\s*Warnings:\s*(\d+),\s*Info:\s*(\d+)(?:,\s*Broken Links:\s*(\d+))?/gi
     ),
   ].pop();
-  if (!m) return null;
+  const summary = m || [
+    ...log.matchAll(
+      /\berr\s*=\s*(\d+),\s*warn\s*=\s*(\d+),\s*info\s*=\s*(\d+)(?:,\s*broken links\s*=\s*(\d+))?/gi
+    ),
+  ].pop();
+  if (!summary) return null;
   return {
-    errors: +m[1],
-    warnings: +m[2],
-    hints: +m[3],
-    broken: m[4] === undefined ? null : +m[4],
+    errors: +summary[1],
+    warnings: +summary[2],
+    hints: +summary[3],
+    broken: summary[4] === undefined ? null : +summary[4],
   };
 }
 

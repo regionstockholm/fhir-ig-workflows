@@ -18,7 +18,7 @@ on:
           IG Publisher release, or latest. Leave empty for the version
           fhir-ig-workflows pins (see actions/setup-ig-tools).
         type: string
-        default: ''
+        default: '3.0.11'
 
 jobs:
   build:
@@ -63,7 +63,8 @@ jobs:
             if build -tx "$TX"; then
               echo "Build succeeded on retry."
             else
-              echo "TX server unavailable — building without terminology validation."
+              echo "::warning::Terminology validation was skipped because ${TX} was unavailable after retry."
+              echo "Terminology validation was skipped because ${TX} was unavailable after retry." >> "$GITHUB_STEP_SUMMARY"
               build -tx n/a
             fi
           fi

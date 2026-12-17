@@ -65,7 +65,7 @@ jobs:
 
 `validate.yml`, `pr-qa.yml` and `cleanup.yml` are called the same way (see the permissions above; `cleanup` on `delete`, `pr-qa` on `pull_request`, `validate` on `push`/`pull_request`).
 
-Other inputs: `tx-server` (`build`, `release`, `pr-qa`; use `https://tx.fhir.org/r5` for R5), `publisher-version` (empty = pinned version in `actions/setup-ig-tools`), `java-memory` (`release`).
+Other inputs: `tx-server` (`build`, `release`, `pr-qa`; defaults to R4, use `https://tx.fhir.org/r5` for R5), `publisher-version` (empty = pinned version in `actions/setup-ig-tools`), `java-memory` (`release`).
 
 `prepare-release.yml` accepts `tx-server` (default `https://tx.fhir.org/r4`) and `publisher-version` (empty = pinned version).
 

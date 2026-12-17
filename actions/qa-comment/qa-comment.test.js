@@ -126,6 +126,43 @@ test('readCounts parses the publisher summary line', () => {
   });
 });
 
+test('readCounts uses qa.json totals even when its messages array is empty', () => {
+  withFixture((dir) => {
+    fs.writeFileSync(
+      path.join(dir, 'output', 'qa.json'),
+      JSON.stringify({
+        errs: 5,
+        warnings: 1,
+        hints: 5,
+        'broken-links': 3,
+        messages: [],
+      })
+    );
+    assert.deepStrictEqual(qa.readCounts(), {
+      errors: 5,
+      warnings: 1,
+      hints: 5,
+      broken: 3,
+    });
+  });
+});
+
+test('readCounts parses current publisher summary fields from build.log', () => {
+  withFixture((dir) => {
+    fs.writeFileSync(path.join(dir, 'output', 'qa.json'), '{"messages":[]}');
+    fs.writeFileSync(
+      path.join(dir, 'build.log'),
+      'err = 5, warn = 1, info = 5, broken links = 3\n'
+    );
+    assert.deepStrictEqual(qa.readCounts(), {
+      errors: 5,
+      warnings: 1,
+      hints: 5,
+      broken: 3,
+    });
+  });
+});
+
 test('readCounts returns null when build.log is unreadable', () => {
   withFixture(() => {
     assert.strictEqual(qa.readCounts('no-such-file.log'), null);
