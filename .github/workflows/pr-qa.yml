@@ -27,15 +27,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@v1
+      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
         with:
           publisher-version: ${{ inputs.publisher-version }}
 
       - name: Run SUSHI
+        id: sushi
+        continue-on-error: true
         run: sushi .
 
       - name: Build IG
         id: build
+        if: steps.sushi.outcome == 'success'
         env:
           TX: ${{ inputs.tx-server }}
         run: |
@@ -48,6 +51,10 @@ jobs:
 
       - name: Post QA comment
         if: always()
-        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@v1
+        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
         with:
-          build-outcome: ${{ steps.build.outcome }}
+          build-outcome: ${{ steps.sushi.outcome == 'failure' && 'failure' || steps.build.outcome }}
+
+      - name: Fail if SUSHI failed
+        if: steps.sushi.outcome == 'failure'
+        run: exit 1

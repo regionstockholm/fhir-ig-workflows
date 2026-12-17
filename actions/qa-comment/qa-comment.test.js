@@ -184,7 +184,7 @@ test('findQa returns null when no file carries messages', () => {
   });
 });
 
-test('headline counts come from the log, not from the message array', () => {
+test('headline counts fall back to the log when qa.json has no totals', () => {
   withFixture(() => {
     const body = qa.buildBody({
       counts: qa.readCounts(),

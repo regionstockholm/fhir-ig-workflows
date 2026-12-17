@@ -69,6 +69,10 @@ Other inputs: `tx-server` (`build`, `release`, `pr-qa`; defaults to R4, use `htt
 
 `prepare-release.yml` accepts `tx-server` (default `https://tx.fhir.org/r4`) and `publisher-version` (empty = pinned version).
 
+PR QA uses FHIR R4 terminology validation by default, retries a failed publisher build once without disabling terminology validation, posts its report even on failure, and fails the check when the build fails. A branch preview may still fall back to a build without terminology when the server is unavailable; that fallback is surfaced as a GitHub warning and in the job summary.
+
+The pinned IG Publisher 3.0.11 includes the updated FHIR tooling package that defines `path-image-source`; older publisher builds can incorrectly report that base-template parameter as an unknown terminology code.
+
 ## Versions
 
 Callers pin a major version, `@v1`, a moving tag to the latest `v1.x.y`. Breaking changes go to `v2`. Workflows refer to the composite actions by the same major version; to test a change, point a caller at a commit (`@<sha>`) and change the action references to the same commit.
