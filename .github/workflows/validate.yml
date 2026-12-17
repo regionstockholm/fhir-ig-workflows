@@ -6,9 +6,9 @@ on:
   workflow_call:
     inputs:
       sushi-version:
-        description: fsh-sushi version, or latest.
+        description: fsh-sushi version.
         type: string
-        default: latest
+        default: '3.21.1'
 
 jobs:
   sushi:

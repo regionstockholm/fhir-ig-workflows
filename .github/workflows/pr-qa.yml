@@ -1,9 +1,8 @@
 name: IG Publisher QA on PR
 
 # Builds the IG of a pull request and posts the QA summary as a comment on
-# the pull request. The build runs without a terminology server unless the
-# caller sets tx-server; an R5 IG needs https://tx.fhir.org/r5, since some
-# R5 core value sets cannot be checked without one.
+# the pull request. The default terminology server is FHIR R4; callers for
+# another FHIR version should set the matching server.
 #
 # Caller needs: permissions contents: read, pull-requests: write.
 
@@ -13,7 +12,7 @@ on:
       tx-server:
         description: Terminology server, or n/a for none.
         type: string
-        default: n/a
+        default: https://tx.fhir.org/r4
       publisher-version:
         description: >-
           IG Publisher release, or latest. Leave empty for the version
@@ -28,22 +27,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@v1
+      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
         with:
           publisher-version: ${{ inputs.publisher-version }}
 
       - name: Run SUSHI
+        id: sushi
+        continue-on-error: true
         run: sushi .
 
       - name: Build IG
         id: build
-        continue-on-error: true
+        if: steps.sushi.outcome == 'success'
         env:
           TX: ${{ inputs.tx-server }}
-        run: java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX" 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          if ! java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX" 2>&1 | tee build.log; then
+            echo "Build failed, retrying in 30 seconds with terminology validation still enabled..."
+            sleep 30
+            java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX" 2>&1 | tee -a build.log
+          fi
 
       - name: Post QA comment
         if: always()
-        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@v1
+        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
         with:
-          build-outcome: ${{ steps.build.outcome }}
+          build-outcome: ${{ steps.sushi.outcome == 'failure' && 'failure' || steps.build.outcome }}
+
+      - name: Fail if SUSHI failed
+        if: steps.sushi.outcome == 'failure'
+        run: exit 1

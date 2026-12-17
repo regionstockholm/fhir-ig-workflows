@@ -18,7 +18,7 @@ on:
           IG Publisher release, or latest. Leave empty for the version
           fhir-ig-workflows pins (see actions/setup-ig-tools).
         type: string
-        default: ''
+        default: '3.0.11'
 
 jobs:
   build:
@@ -43,7 +43,7 @@ jobs:
             echo "deploy_path=branches/${SLUG}" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@v1
+      - uses: regionstockholm/fhir-ig-workflows/actions/setup-ig-tools@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
         with:
           publisher-version: ${{ inputs.publisher-version }}
 
@@ -63,7 +63,8 @@ jobs:
             if build -tx "$TX"; then
               echo "Build succeeded on retry."
             else
-              echo "TX server unavailable — building without terminology validation."
+              echo "::warning::Terminology validation was skipped because ${TX} was unavailable after retry."
+              echo "Terminology validation was skipped because ${TX} was unavailable after retry." >> "$GITHUB_STEP_SUMMARY"
               build -tx n/a
             fi
           fi
