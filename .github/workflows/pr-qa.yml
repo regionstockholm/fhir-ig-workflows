@@ -44,7 +44,7 @@ jobs:
           tx-server: ${{ inputs.tx-server }}
 
       - name: Post QA comment
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@ceae69252a101bedf701771eb01d3ac5fcff5532
         with:
           build-outcome: ${{ steps.sushi.outcome == 'failure' && 'failure' || steps.build.outcome }}
