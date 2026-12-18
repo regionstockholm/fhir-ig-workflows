@@ -7,6 +7,9 @@ inputs:
   build-outcome:
     description: Outcome of the build step (success or failure).
     required: true
+  terminology:
+    description: enabled, fallback, disabled, or unknown.
+    default: unknown
   github-token:
     description: Token used to post the comment.
     default: ${{ github.token }}
@@ -17,6 +20,7 @@ runs:
     - uses: actions/github-script@v7
       env:
         BUILD_OUTCOME: ${{ inputs.build-outcome }}
+        TERMINOLOGY: ${{ inputs.terminology }}
         QA_COMMENT_SCRIPT: ${{ github.action_path }}/qa-comment.js
       with:
         github-token: ${{ inputs.github-token }}

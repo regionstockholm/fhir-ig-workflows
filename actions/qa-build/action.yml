@@ -1,0 +1,21 @@
+name: Build IG for QA
+description: Build with terminology validation, falling back only when the server is unavailable.
+
+inputs:
+  tx-server:
+    description: FHIR terminology server URL, or n/a to disable terminology validation.
+    required: true
+
+outputs:
+  terminology:
+    description: enabled, fallback, or disabled.
+    value: ${{ steps.build.outputs.terminology }}
+
+runs:
+  using: composite
+  steps:
+    - id: build
+      shell: bash
+      env:
+        TX: ${{ inputs.tx-server }}
+      run: bash "$GITHUB_ACTION_PATH/build.sh"

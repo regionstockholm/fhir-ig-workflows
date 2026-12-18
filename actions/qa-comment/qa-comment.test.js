@@ -238,8 +238,36 @@ test('a genuinely clean build gets a green tick', () => {
     qa: null,
     buildFailed: false,
     sha: SHA,
+    terminology: 'enabled',
   });
   assert.match(body, /^## ✅/m);
+});
+
+test('a clean fallback build is yellow and explicitly says terminology was not validated', () => {
+  const body = qa.buildBody({
+    counts: { errors: 0, warnings: 0, hints: 0, broken: 0 },
+    qa: null,
+    buildFailed: false,
+    sha: SHA,
+    terminology: 'fallback',
+  });
+  assert.match(body, /^## 🟡/m);
+  assert.match(body, /Terminology validation was not performed.*server was unavailable/);
+  assert.doesNotMatch(body, /✅/);
+});
+
+test('explicitly disabled and unknown terminology are never green', () => {
+  for (const terminology of ['disabled', 'unknown']) {
+    const body = qa.buildBody({
+      counts: { errors: 0, warnings: 0, hints: 0, broken: 0 },
+      qa: null,
+      buildFailed: false,
+      sha: SHA,
+      terminology,
+    });
+    assert.match(body, /^## 🟡/m);
+    assert.match(body, /Terminology validation (was not performed|status is unknown)/);
+  }
 });
 
 test('errors outrank warnings in the status icon', () => {

@@ -179,9 +179,17 @@ function toRow(m) {
  * Exported separately from the posting logic so it can be unit-tested against
  * fixture directories without touching the GitHub API.
  */
-function buildBody({ counts, qa, buildFailed, sha }) {
+function buildBody({ counts, qa, buildFailed, sha, terminology = 'unknown' }) {
   const notes = [];
   let rows = [];
+
+  if (terminology === 'fallback') {
+    notes.push('⚠️ **Terminology validation was not performed:** the terminology server was unavailable. Retry QA when it is available.');
+  } else if (terminology === 'disabled') {
+    notes.push('⚠️ **Terminology validation was not performed:** it was explicitly disabled.');
+  } else if (terminology === 'unknown') {
+    notes.push('⚠️ Terminology validation status is unknown.');
+  }
 
   if (qa) {
     const relevant = qa.msgs.filter((m) => m.level === 'error' || m.level === 'warning');
@@ -221,7 +229,7 @@ function buildBody({ counts, qa, buildFailed, sha }) {
     ? '❌'
     : failing > 0
       ? '🔴'
-      : counts.warnings > 0
+      : counts.warnings > 0 || terminology !== 'enabled'
         ? '🟡'
         : '✅';
 
@@ -261,6 +269,7 @@ async function run({ github, context }) {
     qa: findDetail(),
     buildFailed: process.env.BUILD_OUTCOME === 'failure',
     sha: context.payload.pull_request.head.sha,
+    terminology: process.env.TERMINOLOGY || 'unknown',
   });
 
   const { data: comments } = await github.rest.issues.listComments({
