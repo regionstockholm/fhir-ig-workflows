@@ -17,8 +17,8 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Test the QA comment script
-        run: node --test actions/qa-comment/*.test.js
+      - name: Test QA build and comment scripts
+        run: node --test actions/qa-build/*.test.js actions/qa-comment/*.test.js
 
       - name: Lint workflows
         run: |

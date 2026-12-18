@@ -69,7 +69,7 @@ Other inputs: `tx-server` (`build`, `release`, `pr-qa`; defaults to R4, use `htt
 
 `prepare-release.yml` accepts `tx-server` (default `https://tx.fhir.org/r4`) and `publisher-version` (empty = pinned version).
 
-PR QA uses FHIR R4 terminology validation by default, retries a failed publisher build once without disabling terminology validation, posts its report even on failure, and fails the check when the build fails. A branch preview may still fall back to a build without terminology when the server is unavailable; that fallback is surfaced as a GitHub warning and in the job summary.
+PR QA uses FHIR R4 terminology validation by default. It retries a failed build once with the same server and falls back to `-tx n/a` only if a separate probe shows that the server is unavailable. The PR comment, workflow warning, and job summary explicitly flag that terminology validation was skipped; a clean but incomplete result is yellow, not green. If the server responds but the build fails, the check fails rather than falling back. Release preparation still requires the configured terminology server. Branch previews may also fall back without terminology validation and show a warning.
 
 The pinned IG Publisher 3.0.11 includes the updated FHIR tooling package that defines `path-image-source`; older publisher builds can incorrectly report that base-template parameter as an unknown terminology code.
 
@@ -80,6 +80,6 @@ Callers pin a major version, `@v1`, a moving tag to the latest `v1.x.y`. Breakin
 ## Development
 
 ```bash
-node --test actions/qa-comment/*.test.js
+node --test actions/qa-build/*.test.js actions/qa-comment/*.test.js
 actionlint
 ```
