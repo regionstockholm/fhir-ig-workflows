@@ -39,21 +39,16 @@ jobs:
       - name: Build IG
         id: build
         if: steps.sushi.outcome == 'success'
-        env:
-          TX: ${{ inputs.tx-server }}
-        run: |
-          set -o pipefail
-          if ! java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX" 2>&1 | tee build.log; then
-            echo "Build failed, retrying in 30 seconds with terminology validation still enabled..."
-            sleep 30
-            java -jar input-cache/publisher.jar -ig ig.ini -tx "$TX" 2>&1 | tee -a build.log
-          fi
+        uses: regionstockholm/fhir-ig-workflows/actions/qa-build@ceae69252a101bedf701771eb01d3ac5fcff5532
+        with:
+          tx-server: ${{ inputs.tx-server }}
 
       - name: Post QA comment
         if: always()
-        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@dfd4d57811042f7cd256c8fad4fbaab370cc7b18
+        uses: regionstockholm/fhir-ig-workflows/actions/qa-comment@ceae69252a101bedf701771eb01d3ac5fcff5532
         with:
           build-outcome: ${{ steps.sushi.outcome == 'failure' && 'failure' || steps.build.outcome }}
+          terminology: ${{ steps.build.outputs.terminology || 'unknown' }}
 
       - name: Fail if SUSHI failed
         if: steps.sushi.outcome == 'failure'
